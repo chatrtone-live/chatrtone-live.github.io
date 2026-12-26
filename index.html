@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat'R'Tone Live</title>
+<meta name="theme-color" content="#2b0f45">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chat'R'Tone">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="description" content="Demandez l'programme des concerts en Martinique : dates, lieux, groupes et affiches.">
+<!-- Aperçu quand on partage le lien (WhatsApp, Facebook, Messenger…). Si l'adresse du site change, remplacez-la ci-dessous. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chat'R'Tone">
+<meta property="og:title" content="Chat'R'Tone Live : les concerts en Martinique">
+<meta property="og:description" content="Demandez l'programme ! Les dates, les lieux et les groupes, avec l'asso Chat'R'Tone.">
+<meta property="og:url" content="https://chatrtone-live.github.io/">
+<meta property="og:image" content="https://chatrtone-live.github.io/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+html,body{margin:0;height:100%;background:#2b0f45}
+body{display:flex;flex-direction:column;font:16px/1.35 -apple-system,Roboto,Arial,sans-serif}
+iframe{flex:1;width:100%;min-height:0;border:0;display:block}
+#alerte{display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#b8e34a;color:#0b2015}
+#alerte[hidden]{display:none}
+#alerte p{margin:0;flex:1;font-weight:600}
+#alerte button{border:0;border-radius:10px;min-height:44px;font:700 16px inherit;font-family:inherit;cursor:pointer}
+#oui{background:#0b2015;color:#fff;padding:0 16px}
+#non{background:none;color:#0b2015;min-width:44px;font-size:20px}
+</style>
+</head>
+<body>
+<iframe src="https://script.google.com/macros/s/AKfycbwMkVKZQBHEtnRc56vNGGEoncrhpZ9sEO-AY_BTAENelXnCgZHI0mS70CVQdBBL6dKrzg/exec" title="Chat'R'Tone Live" allow="clipboard-write"></iframe>
+<div id="alerte" role="region" aria-label="Notifications" hidden><p id="texte"></p><button type="button" id="oui">Activer</button><button type="button" id="non" aria-label="Fermer">✕</button></div>
+<script>
+/* ▼▼▼ À REMPLIR : collez entre les guillemets l'App ID donné par OneSignal ▼▼▼ */
+const ONESIGNAL_APP_ID = "";
+/* ▲▲▲ Tant que c'est vide, la page marche normalement, sans notifications. ▲▲▲ */
+(() => {
+  if (!ONESIGNAL_APP_ID) return;
+  const $ = id => document.getElementById(id), box = $("alerte");
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const appli = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  const lire = () => { try { return Number(localStorage.getItem("ct-alerte") || 0); } catch (e) { return 0; } };
+  const plusTard = () => { box.hidden = true; try { localStorage.setItem("ct-alerte", String(Date.now())); } catch (e) {} };
+  $("non").addEventListener("click", plusTard);
+  if (Date.now() - lire() < 7 * 864e5) box.dataset.repos = "1"; // fermé : on repropose après 7 jours
+  const montrer = (txt, bouton) => { if (box.dataset.repos) return; $("texte").textContent = txt; $("oui").hidden = !bouton; box.hidden = false; };
+  if (ios && !appli) { montrer("🔔 Pour recevoir les alertes concerts : Partager, puis « Sur l'écran d'accueil ».", false); return; }
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async OneSignal => {
+    await OneSignal.init({ appId: ONESIGNAL_APP_ID, notifyButton: { enable: false } });
+    if (!OneSignal.Notifications.isPushSupported() || OneSignal.User.PushSubscription.optedIn) return;
+    if (Notification.permission === "denied") return;
+    montrer("🔔 Soyez prévenu des nouveaux concerts.", true);
+    $("oui").addEventListener("click", async () => {
+      await OneSignal.User.PushSubscription.optIn(); // ouvre la demande d'autorisation du téléphone
+      if (OneSignal.User.PushSubscription.optedIn) { $("texte").textContent = "✓ C'est fait, vous serez prévenu !"; $("oui").hidden = true; setTimeout(() => { box.hidden = true; }, 3000); }
+    });
+  });
+  const s = document.createElement("script"); s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true; document.head.append(s);
+})();
+</script>
+</body>
+</html>
