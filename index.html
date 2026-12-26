@@ -20,9 +20,9 @@
 <meta property="og:title" content="Chat'R'Tone Live : les concerts en Martinique">
 <meta property="og:description" content="Demandez l'programme ! Les dates, les lieux et les groupes, avec l'asso Chat'R'Tone.">
 <meta property="og:url" content="https://chatrtone-live.github.io/">
-<meta property="og:image" content="https://chatrtone-live.github.io/partage.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image" content="https://chatrtone-live.github.io/partage-dino.jpg">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="800">
 <meta name="twitter:card" content="summary_large_image">
 <style>
 html,body{margin:0;height:100%;background:#2b0f45}
@@ -79,7 +79,7 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   if (cible) history.replaceState(null, "", "/");
 
   /* Dialogue avec l'appli affichée dans la page */
-  const etat = () => { const s = OS && OS.User.PushSubscription; return { ct: "etat", ok: !!OS && OS.Notifications.isPushSupported(), on: !!(s && s.optedIn), sub: s && s.id || "", perm: "Notification" in window ? Notification.permission : "", ios, appli, memo: lire("ct-memo", {}) }; };
+  const etat = () => { const s = OS && OS.User.PushSubscription; return { ct: "etat", vu: !!OS, part: !!navigator.share, ok: !!OS && OS.Notifications.isPushSupported(), on: !!(s && s.optedIn), sub: s && s.id || "", perm: "Notification" in window ? Notification.permission : "", ios, appli, memo: lire("ct-memo", {}) }; };
   const dire = () => { if (app) app.w.postMessage(etat(), app.o); };
   addEventListener("message", e => {
     if (!APPLI.test(e.origin) || !e.data || typeof e.data.ct !== "string") return;
@@ -87,6 +87,10 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
     if (m.ct === "bonjour") { app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } app.w.postMessage(x, app.o); }
     else if (m.ct === "memo" && (m.k === "fav" || m.k === "jeton") && JSON.stringify(m.v || "").length < 20000) { const v = lire("ct-memo", {}); v[m.k] = m.v; ecrire("ct-memo", v); }
     else if (m.ct === "activer") { if (navigator.userActivation && navigator.userActivation.isActive) activer(); else montrer("🔔 Recevoir les alertes sur ce téléphone ?", true); }
+    else if (m.ct === "partager") {
+      const non = x => { if (!x || x.name !== "AbortError") e.source.postMessage({ ct: "partage-non" }, e.origin); }; // annulé par la personne : rien à faire
+      try { navigator.share({ title: "Chat'R'Tone Live", text: String(m.t || "").slice(0, 200), url: "https://chatrtone-live.github.io/" }).catch(non); } catch (x) { non(x); }
+    }
     else if (m.ct === "arreter" && OS) Promise.resolve(OS.User.PushSubscription.optOut()).then(dire);
   });
 
