@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- POUR GITHUB : à déposer dans le dépôt chatrtone-live.github.io sous le nom index.html -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -27,8 +28,20 @@
 html,body{margin:0;height:100%;background:#2b0f45}
 body{display:flex;flex-direction:column;font:16px/1.35 -apple-system,Roboto,Arial,sans-serif}
 iframe{flex:1;width:100%;min-height:0;border:0;display:block}
-#alerte{display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#b8e34a;color:#0b2015}
+#alerte{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#b8e34a;color:#0b2015}
 #alerte[hidden]{display:none}
+#attente{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#2b0f45;color:#fff;text-align:center;padding:24px;transition:opacity .3s}
+#attente.fin{opacity:0;pointer-events:none}
+#attente img{border-radius:24px}
+#attente p{margin:0;font-weight:700;font-size:18px;max-width:300px}
+#attente i{width:140px;height:5px;border-radius:3px;overflow:hidden;background:#ffffff2e;position:relative}
+#attente i::after{content:"";position:absolute;inset:0;width:40%;border-radius:3px;background:#f9d423;animation:va 1.2s ease-in-out infinite alternate}
+@keyframes va{to{transform:translateX(150%)}}
+@media (prefers-reduced-motion:reduce){#attente i::after{animation:none;width:100%}}
+#attente button{border:0;border-radius:12px;background:#f9d423;color:#2b0f45;font:700 16px/1 inherit;font-family:inherit;padding:15px 24px;cursor:pointer}
+#attente button[hidden]{display:none}
+/* La fenêtre anglaise de OneSignal ferait double emploi avec le bandeau vert. */
+#onesignal-slidedown-container{display:none!important}
 #alerte p{margin:0;flex:1;font-weight:600}
 #alerte button{border:0;border-radius:10px;min-height:44px;font:700 16px inherit;font-family:inherit;cursor:pointer}
 #oui{background:#0b2015;color:#fff;padding:0 16px}
@@ -36,36 +49,72 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 </style>
 </head>
 <body>
-<iframe src="https://script.google.com/macros/s/AKfycbwMkVKZQBHEtnRc56vNGGEoncrhpZ9sEO-AY_BTAENelXnCgZHI0mS70CVQdBBL6dKrzg/exec" title="Chat'R'Tone Live" allow="clipboard-write"></iframe>
+<iframe data-src="https://script.google.com/macros/s/AKfycbwMkVKZQBHEtnRc56vNGGEoncrhpZ9sEO-AY_BTAENelXnCgZHI0mS70CVQdBBL6dKrzg/exec" title="Chat'R'Tone Live" allow="clipboard-write; web-share; fullscreen; autoplay; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+<div id="attente" role="status"><img src="icon-192.png" alt="" width="112" height="112"><p id="att-texte">Le programme arrive…</p><i aria-hidden="true"></i><button type="button" id="att-relance" hidden>Recharger</button></div>
 <div id="alerte" role="region" aria-label="Notifications" hidden><p id="texte"></p><button type="button" id="oui">Activer</button><button type="button" id="non" aria-label="Fermer">✕</button></div>
+<script>
+/* Écran d'attente : Google met parfois plusieurs secondes à ouvrir l'appli. */
+(() => {
+  const a = document.getElementById("attente"), t = document.getElementById("att-texte"), b = document.getElementById("att-relance"), f = document.querySelector("iframe");
+  const l1 = setTimeout(() => { t.textContent = "Encore quelques secondes…"; }, 8000);
+  const l2 = setTimeout(() => { t.textContent = "La connexion est lente. Vous pouvez patienter ou recharger."; b.hidden = false; }, 25000);
+  f.addEventListener("load", () => { clearTimeout(l1); clearTimeout(l2); a.classList.add("fin"); setTimeout(() => a.remove(), 400); });
+  b.addEventListener("click", () => location.reload());
+})();
+</script>
 <script>
 /* ▼▼▼ À REMPLIR : collez entre les guillemets l'App ID donné par OneSignal ▼▼▼ */
 const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
 /* ▲▲▲ Tant que c'est vide, la page marche normalement, sans notifications. ▲▲▲ */
 (() => {
-  if (!ONESIGNAL_APP_ID) return;
-  const $ = id => document.getElementById(id), box = $("alerte");
+  const $ = id => document.getElementById(id), box = $("alerte"), APPLI = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const appli = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-  const lire = () => { try { return Number(localStorage.getItem("ct-alerte") || 0); } catch (e) { return 0; } };
-  const plusTard = () => { box.hidden = true; try { localStorage.setItem("ct-alerte", String(Date.now())); } catch (e) {} };
-  $("non").addEventListener("click", plusTard);
-  if (Date.now() - lire() < 7 * 864e5) box.dataset.repos = "1"; // fermé : on repropose après 7 jours
-  const montrer = (txt, bouton) => { if (box.dataset.repos) return; $("texte").textContent = txt; $("oui").hidden = !bouton; box.hidden = false; };
-  if (ios && !appli) { montrer("🔔 Pour recevoir les alertes concerts : Partager, puis « Sur l'écran d'accueil ».", false); return; }
+  const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  /* Ce que la notification touchée demande d'ouvrir (?a=concert&id=…) */
+  const p = new URLSearchParams(location.search);
+  let cible = p.get("a") ? { a: p.get("a").slice(0, 20), id: (p.get("id") || "").slice(0, 80) } : null, OS = null, app = null;
+  if (cible) history.replaceState(null, "", "/");
+
+  /* Dialogue avec l'appli affichée dans la page */
+  const etat = () => { const s = OS && OS.User.PushSubscription; return { ct: "etat", ok: !!OS && OS.Notifications.isPushSupported(), on: !!(s && s.optedIn), sub: s && s.id || "", perm: "Notification" in window ? Notification.permission : "", ios, appli, memo: lire("ct-memo", {}) }; };
+  const dire = () => { if (app) app.w.postMessage(etat(), app.o); };
+  addEventListener("message", e => {
+    if (!APPLI.test(e.origin) || !e.data || typeof e.data.ct !== "string") return;
+    const m = e.data;
+    if (m.ct === "bonjour") { app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } app.w.postMessage(x, app.o); }
+    else if (m.ct === "memo" && (m.k === "fav" || m.k === "jeton") && JSON.stringify(m.v || "").length < 20000) { const v = lire("ct-memo", {}); v[m.k] = m.v; ecrire("ct-memo", v); }
+    else if (m.ct === "activer") { if (navigator.userActivation && navigator.userActivation.isActive) activer(); else montrer("🔔 Recevoir les alertes sur ce téléphone ?", true); }
+    else if (m.ct === "arreter" && OS) Promise.resolve(OS.User.PushSubscription.optOut()).then(dire);
+  });
+
+  const montrer = (txt, bouton) => { $("texte").textContent = txt; $("oui").hidden = !bouton; box.hidden = false; };
+  $("non").addEventListener("click", () => { box.hidden = true; ecrire("ct-alerte", Date.now()); });
+  async function activer() {
+    if (!OS) return;
+    await OS.User.PushSubscription.optIn(); // ouvre la demande d'autorisation du téléphone
+    if (OS.User.PushSubscription.optedIn) { montrer("✓ C'est fait ! Touchez le ♡ de vos groupes pour être prévenu de leurs dates.", false); setTimeout(() => { box.hidden = true; }, 7000); }
+    dire();
+  }
+  $("oui").addEventListener("click", activer);
+
+  if (!ONESIGNAL_APP_ID) return;
+  const repos = Date.now() - Number(lire("ct-alerte", 0)) < 7 * 864e5; // fermé : on repropose après 7 jours
+  if (ios && !appli) { if (!repos) montrer("🔔 Pour recevoir les alertes concerts : Partager, puis « Sur l'écran d'accueil ».", false); return; }
   window.OneSignalDeferred = window.OneSignalDeferred || [];
   OneSignalDeferred.push(async OneSignal => {
     await OneSignal.init({ appId: ONESIGNAL_APP_ID, notifyButton: { enable: false } });
-    if (!OneSignal.Notifications.isPushSupported() || OneSignal.User.PushSubscription.optedIn) return;
-    if (Notification.permission === "denied") return;
-    montrer("🔔 Soyez prévenu des nouveaux concerts.", true);
-    $("oui").addEventListener("click", async () => {
-      await OneSignal.User.PushSubscription.optIn(); // ouvre la demande d'autorisation du téléphone
-      if (OneSignal.User.PushSubscription.optedIn) { $("texte").textContent = "✓ C'est fait, vous serez prévenu !"; $("oui").hidden = true; setTimeout(() => { box.hidden = true; }, 3000); }
-    });
+    OS = OneSignal;
+    OS.User.PushSubscription.addEventListener("change", () => { if (OS.User.PushSubscription.optedIn && !$("oui").hidden) box.hidden = true; dire(); });
+    dire();
+    if (!OS.Notifications.isPushSupported() || OS.User.PushSubscription.optedIn || Notification.permission === "denied" || repos) return;
+    montrer("🔔 Soyez prévenu des concerts de vos groupes favoris.", true);
   });
   const s = document.createElement("script"); s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true; document.head.append(s);
 })();
 </script>
+<script>document.querySelector("iframe").src = document.querySelector("iframe").dataset.src;</script>
 </body>
 </html>
