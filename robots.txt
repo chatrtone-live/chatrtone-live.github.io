@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://chatrtone-live.github.io/sitemap.xml
