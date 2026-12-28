@@ -62,7 +62,12 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
   const a = document.getElementById("attente"), t = document.getElementById("att-texte"), b = document.getElementById("att-relance"), f = document.querySelector("iframe");
   const l1 = setTimeout(() => { t.textContent = "Encore quelques secondes…"; }, 8000);
   const l2 = setTimeout(() => { t.textContent = "La connexion est lente. Vous pouvez patienter ou recharger."; b.hidden = false; }, 25000);
-  f.addEventListener("load", () => { clearTimeout(l1); clearTimeout(l2); a.classList.add("fin"); setTimeout(() => a.remove(), 400); });
+  let fini = false;
+  const fin = () => { if (fini) return; fini = true; clearTimeout(l1); clearTimeout(l2); a.classList.add("fin"); setTimeout(() => a.remove(), 400); };
+  // Arrivée par une notification ou un lien partagé : on attend que l'appli ait ouvert la bonne page (15 s au plus).
+  const vise = new URLSearchParams(location.search).has("a");
+  if (vise) { t.textContent = "Ouverture en cours…"; window.ctOuvert = fin; }
+  f.addEventListener("load", () => { if (vise) setTimeout(fin, 15000); else fin(); });
   b.addEventListener("click", () => location.reload());
 })();
 </script>
@@ -88,7 +93,8 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   addEventListener("message", e => {
     if (!APPLI.test(e.origin) || !e.data || typeof e.data.ct !== "string") return;
     const m = e.data;
-    if (m.ct === "bonjour") { app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } app.w.postMessage(x, app.o); }
+    if (m.ct === "ouvert") { if (window.ctOuvert) window.ctOuvert(); }
+    else if (m.ct === "bonjour") { if (!m.v && window.ctOuvert) window.ctOuvert(); app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } app.w.postMessage(x, app.o); }
     else if (m.ct === "memo" && ["fav", "jeton", "stat"].includes(m.k) && JSON.stringify(m.v || "").length < 20000) { const v = lire("ct-memo", {}); v[m.k] = m.v; ecrire("ct-memo", v); }
     else if (m.ct === "activer") { if (navigator.userActivation && navigator.userActivation.isActive) activer(); else montrer("🔔 Recevoir les alertes sur ce téléphone ?", true); }
     else if (m.ct === "partager") {
