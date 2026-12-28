@@ -45,7 +45,7 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 #attente button[hidden]{display:none}
 /* La fenêtre anglaise de OneSignal ferait double emploi avec le bandeau vert. */
 #onesignal-slidedown-container{display:none!important}
-#alerte p{margin:0;flex:1;font-weight:600}
+#alerte p{margin:0;flex:1;font-weight:600;white-space:pre-line;font-size:15px;line-height:1.35}
 #alerte button{border:0;border-radius:10px;min-height:44px;font:700 16px inherit;font-family:inherit;cursor:pointer}
 #oui{background:#0b2015;color:#fff;padding:0 16px}
 #non{background:none;color:#0b2015;min-width:44px;font-size:20px}
@@ -118,7 +118,7 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
     OS.User.PushSubscription.addEventListener("change", () => { if (OS.User.PushSubscription.optedIn && !$("oui").hidden) box.hidden = true; dire(); });
     dire();
     if (!OS.Notifications.isPushSupported() || OS.User.PushSubscription.optedIn || Notification.permission === "denied" || repos) return;
-    montrer("🔔 Soyez prévenu de chaque concert, 3 semaines avant.", true);
+    montrer("🔔 Soyez prévenus des concerts par notification et par groupe suivant vos préférences !\nVoir le guide page d'accueil", true);
   });
   const s = document.createElement("script"); s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true; document.head.append(s);
 })();
