@@ -43,6 +43,23 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 @media (prefers-reduced-motion:reduce){#attente i::after{animation:none;width:100%}}
 #attente button{border:0;border-radius:12px;background:#f9d423;color:#2b0f45;font:700 16px/1 inherit;font-family:inherit;padding:15px 24px;cursor:pointer}
 #attente button[hidden]{display:none}
+#hl{position:fixed;inset:0;z-index:3;overflow:auto;background:#0b2015;color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#hl[hidden]{display:none}
+#hl>div{max-width:640px;margin:0 auto}
+.hlb{display:flex;align-items:center;justify-content:center;gap:10px;background:#f9d423;color:#2b0f45;font-weight:700;font-size:16px;line-height:1.3;text-align:center;padding:10px 14px}
+.hlb[hidden]{display:none}
+#hlb{padding-top:calc(10px + env(safe-area-inset-top))}
+#hl .hlb{position:sticky;top:calc(-16px - env(safe-area-inset-top));margin:calc(-16px - env(safe-area-inset-top)) -16px 16px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;color:#2b0f45;font-size:20px;letter-spacing:.04em}
+#hl h1{margin:0 0 6px;font-size:26px}
+#hl h2{margin:24px 0 8px;font-size:21px;color:#f9d423}
+#hl p{margin:0 0 12px;color:#cfe0d3}
+#hl article{border:1.5px solid #35604a;border-radius:14px;padding:12px 14px;margin:0 0 10px;background:#122c1d}
+#hl article b,#hl article strong,#hl article span,#hl article a{display:block}
+#hl article b{color:#ff9a3d}
+#hl article strong{font-size:21px;margin:2px 0}
+#hl article a{color:#b8e34a;margin-top:6px;padding:6px 0}
+#hl .an{color:#ff8a80;font-weight:700}
+#hl button{border:0;border-radius:12px;min-height:48px;padding:0 20px;background:#f9d423;color:#2b0f45;font:700 16px inherit;font-family:inherit;cursor:pointer}
 /* La fenêtre anglaise de OneSignal ferait double emploi avec le bandeau vert. */
 #onesignal-slidedown-container{display:none!important}
 #alerte p{margin:0;flex:1;font-weight:600;white-space:pre-line;font-size:15px;line-height:1.35}
@@ -52,15 +69,54 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 </style>
 </head>
 <body>
+<div id="hlb" class="hlb" role="status" hidden>📴 HORS LIGNE : vous voyez le dernier programme chargé</div>
 <iframe data-src="https://script.google.com/macros/s/AKfycbwMkVKZQBHEtnRc56vNGGEoncrhpZ9sEO-AY_BTAENelXnCgZHI0mS70CVQdBBL6dKrzg/exec" title="Chat'R'Tone Live" allow="clipboard-write; web-share; fullscreen; autoplay; picture-in-picture; encrypted-media" allowfullscreen></iframe>
 <noscript><p style="color:#fff;padding:24px">Chat'R'Tone Live, l'agenda des concerts en Martinique. <a style="color:#f9d423" href="a-propos.html">Découvrir l'appli</a></p></noscript>
-<div id="attente" role="status"><img src="icon-192.png" alt="" width="112" height="112"><h1>Chat'R'Tone Live</h1><p id="att-texte">Le programme arrive…</p><i aria-hidden="true"></i><button type="button" id="att-relance" hidden>Recharger</button></div>
+<div id="attente" role="status"><img src="icon-192.png" alt="" width="112" height="112"><h1>Chat'R'Tone Live</h1><p id="att-texte">Le programme arrive…</p><i aria-hidden="true"></i><button type="button" id="att-relance" hidden>Recharger</button><button type="button" id="att-hl" hidden>Voir le programme enregistré</button></div>
+<main id="hl" hidden><div></div></main>
 <div id="alerte" role="region" aria-label="Notifications" hidden><p id="texte"></p><button type="button" id="oui">Activer</button><button type="button" id="non" aria-label="Fermer">✕</button></div>
 <script>
 /* Écran d'attente : Google met parfois plusieurs secondes à ouvrir l'appli. */
 (() => {
+  /* Programme gardé sur le téléphone : affiché quand il n'y a pas de connexion. */
+  const $hl = document.getElementById("att-hl"), M = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"], J = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+  const garde = () => { try { const v = JSON.parse(localStorage.getItem("ct-prog-hl")); return v && Array.isArray(v.l) ? v : null; } catch (e) { return null; } };
+  const jour = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  window.ctGarde = () => { const v = garde(), auj = jour(new Date()); return v ? v.l.filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c.d) && c.d >= auj) : []; };
+  window.ctHorsLigne = () => {
+    const h = document.getElementById("hl"), z = h.firstElementChild, L = ctGarde(), v = garde(); if (!h.hidden) return;
+    const el = (n, x, c) => { const e = document.createElement(n); e.textContent = x; if (c) e.className = c; return e; };
+    const hr = x => { const m = String(x || "").match(/^(\d{1,2}):(\d{2})/); return m ? " · " + Number(m[1]) + "h" + (m[2] === "00" ? "" : m[2]) : ""; };
+    z.replaceChildren(el("div", "📴 HORS LIGNE", "hlb"), el("h1", "Le programme"));
+    document.getElementById("hlb").hidden = true;
+    if (v) { const d = new Date(v.le); z.append(el("p", "Programme enregistré le " + d.getDate() + " " + M[d.getMonth()] + " à " + d.getHours() + "h" + String(d.getMinutes()).padStart(2, "0") + ". Il a pu changer depuis.")); }
+    else z.append(el("p", "Aucun programme enregistré sur ce téléphone pour l'instant. Ouvrez l'appli une fois avec une connexion."));
+    const b = el("button", "Réessayer"); b.type = "button"; b.addEventListener("click", () => location.reload()); z.append(b);
+    if (v && !L.length) z.append(el("p", "Aucun concert à venir dans ce programme."));
+    let mois = "";
+    L.forEach(c => {
+      const d = new Date(c.d + "T12:00:00"), m = M[d.getMonth()] + " " + d.getFullYear();
+      if (m !== mois) { mois = m; z.append(el("h2", m.charAt(0).toUpperCase() + m.slice(1))); }
+      const a = document.createElement("article");
+      a.append(el("b", J[d.getDay()] + " " + d.getDate() + " " + M[d.getMonth()] + hr(c.h)), el("strong", String(c.g || "Concert")));
+      if (c.x) a.append(el("span", "Concert annulé", "an"));
+      a.append(el("span", [c.l, c.a, c.c].filter((x, i, l) => x && l.indexOf(x) === i).join(" · ")));
+      if (c.p) a.append(el("span", String(c.p)));
+      const n = String(c.t || "").replace(/[^+\d]/g, ""); if (n.length >= 10 && n.length <= 14) { const t = el("a", "📞 " + c.t); t.href = "tel:" + n; a.append(t); }
+      z.append(a);
+    });
+    h.hidden = false;
+  };
+  $hl.addEventListener("click", ctHorsLigne);
+  // Vraie vérification : le téléphone peut se croire connecté (Wi-Fi sans internet).
+  if (navigator.onLine === false) ctHorsLigne();
+  else fetch("/robots.txt?" + Date.now(), { cache: "no-store" }).catch(() => setTimeout(() => fetch("/robots.txt?" + Date.now(), { cache: "no-store" }).catch(ctHorsLigne), 700));
+  // Réseau perdu alors que l'appli est déjà ouverte : bandeau en haut, retiré au retour du réseau.
+  const bande = () => { document.getElementById("hlb").hidden = navigator.onLine !== false || !document.getElementById("hl").hidden; };
+  ["online", "offline"].forEach(x => addEventListener(x, bande)); document.addEventListener("visibilitychange", bande);
+  addEventListener("online", () => { if (!document.getElementById("hl").hidden) location.reload(); });
   const a = document.getElementById("attente"), t = document.getElementById("att-texte"), b = document.getElementById("att-relance"), f = document.querySelector("iframe");
-  const l1 = setTimeout(() => { t.textContent = "Encore quelques secondes…"; }, 8000);
+  const l1 = setTimeout(() => { t.textContent = "Encore quelques secondes…"; if (window.ctGarde && ctGarde().length) $hl.hidden = false; }, 8000);
   const l2 = setTimeout(() => { t.textContent = "La connexion est lente. Vous pouvez patienter ou recharger."; b.hidden = false; }, 25000);
   let fini = false;
   const fin = () => { if (fini) return; fini = true; clearTimeout(l1); clearTimeout(l2); a.classList.add("fin"); setTimeout(() => a.remove(), 400); };
@@ -85,17 +141,40 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   /* Ce que la notification touchée demande d'ouvrir (?a=concert&id=…) */
   const p = new URLSearchParams(location.search);
   let cible = p.get("a") ? { a: p.get("a").slice(0, 20), id: (p.get("id") || "").slice(0, 80) } : null, OS = null, app = null;
+  const depart = location.search;
   if (cible) history.replaceState(null, "", "/");
+
+  /* Notification touchée, notée par OneSignalSDKWorker.js : si le téléphone n'a pas suivi son adresse, on y va nous-mêmes. */
+  let enRoute = false;
+  const relire = async () => {
+    if (enRoute || document.visibilityState !== "visible" || !("caches" in window)) return;
+    try {
+      const c = await caches.open("ct-clic"), r = await c.match("/ct-clic"); if (!r) return;
+      const n = await r.json(); await c.delete("/ct-clic");
+      const url = new URL(n.u), age = Date.now() - n.t;
+      if (enRoute || url.origin !== location.origin || !url.searchParams.get("a") || age > 60000) return;
+      if (url.search === depart && performance.now() < 30000) return; // déjà ouverte à la bonne adresse
+      enRoute = true; location.replace("/" + url.search); // recharge : écran « Ouverture en cours… » et données à jour
+    } catch (e) {}
+  };
+  const guetter = () => [0, 400, 1200, 2500, 4000].forEach(x => setTimeout(relire, x));
+  guetter(); addEventListener("pageshow", guetter); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") guetter(); });
 
   /* Dialogue avec l'appli affichée dans la page */
   const etat = () => { const s = OS && OS.User.PushSubscription; return { ct: "etat", vu: !!OS, part: !!navigator.share, ok: !!OS && OS.Notifications.isPushSupported(), on: !!(s && s.optedIn), sub: s && s.id || "", perm: "Notification" in window ? Notification.permission : "", ios, appli, memo: lire("ct-memo", {}) }; };
-  const dire = () => { if (app) app.w.postMessage(etat(), app.o); };
+  const dire = () => { dernier = vu(); if (app) app.w.postMessage(etat(), app.o); };
+  /* Au retour des réglages du téléphone : on revérifie, et on prévient l'appli seulement si quelque chose a changé. */
+  const vu = () => { const x = etat(); return [x.vu, x.ok, x.on, x.sub, x.perm].join("|"); };
+  let dernier = "";
+  const verifier = () => { if (document.visibilityState === "visible" && app && vu() !== dernier) dire(); };
+  document.addEventListener("visibilitychange", () => { verifier(); setTimeout(verifier, 1500); });
   addEventListener("message", e => {
     if (!APPLI.test(e.origin) || !e.data || typeof e.data.ct !== "string") return;
     const m = e.data;
     if (m.ct === "ouvert") { if (window.ctOuvert) window.ctOuvert(); }
-    else if (m.ct === "bonjour") { if (!m.v && window.ctOuvert) window.ctOuvert(); app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } app.w.postMessage(x, app.o); }
+    else if (m.ct === "bonjour") { if (!m.v && window.ctOuvert) window.ctOuvert(); app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } dernier = vu(); app.w.postMessage(x, app.o); }
     else if (m.ct === "memo" && ["fav", "jeton", "stat"].includes(m.k) && JSON.stringify(m.v || "").length < 20000) { const v = lire("ct-memo", {}); v[m.k] = m.v; ecrire("ct-memo", v); }
+    else if (m.ct === "prog" && m.v && Array.isArray(m.v.l) && JSON.stringify(m.v).length < 80000) ecrire("ct-prog-hl", { le: Number(m.v.le) || Date.now(), l: m.v.l });
     else if (m.ct === "activer") { if (navigator.userActivation && navigator.userActivation.isActive) activer(); else montrer("🔔 Recevoir les alertes sur ce téléphone ?", true); }
     else if (m.ct === "partager") {
       const non = x => { if (!x || x.name !== "AbortError") e.source.postMessage({ ct: "partage-non" }, e.origin); }; // annulé par la personne : rien à faire
@@ -114,6 +193,8 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   }
   $("oui").addEventListener("click", activer);
 
+  /* Le programme sans connexion marche aussi pour ceux qui n'ont pas activé les notifications (même fichier que OneSignal). */
+  if ("serviceWorker" in navigator) addEventListener("load", () => setTimeout(() => navigator.serviceWorker.getRegistration("/").then(r => r || navigator.serviceWorker.register("/OneSignalSDKWorker.js?appId=" + ONESIGNAL_APP_ID)).catch(() => {}), 6000));
   if (!ONESIGNAL_APP_ID) return;
   const repos = Date.now() - Number(lire("ct-alerte", 0)) < 7 * 864e5; // fermé : on repropose après 7 jours
   if (ios && !appli) { if (!repos) montrer("🔔 Pour recevoir les alertes concerts : Partager, puis « Sur l'écran d'accueil ».", false); return; }
@@ -129,6 +210,6 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   const s = document.createElement("script"); s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true; document.head.append(s);
 })();
 </script>
-<script>document.querySelector("iframe").src = document.querySelector("iframe").dataset.src;</script>
+<script>if (navigator.onLine !== false) document.querySelector("iframe").src = document.querySelector("iframe").dataset.src;</script>
 </body>
 </html>
