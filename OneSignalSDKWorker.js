@@ -1,6 +1,6 @@
 /* iPhone ouvre souvent l'appli sans suivre l'adresse de la notification touchée : on la note ici, et la page la relit en s'affichant. */
 /* Sans connexion : la page d'accueil gardée sur le téléphone s'ouvre, avec le dernier programme vu. */
-const GARDE = ["/", "/icon-192.png"], garde = () => caches.open("ct-hl");
+const GARDE = ["/", "/icon-192.png", "/scene.html"], garde = () => caches.open("ct-hl");
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(garde().then(c => c.addAll(GARDE)).catch(() => {})); });
 self.addEventListener("fetch", e => {
   const q = e.request, u = new URL(q.url), k = u.pathname === "/index.html" ? "/" : u.pathname;

@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <meta name="description" content="Chat'R'Tone Live, l'appli de l'association Chat'R'Tone : les prochains concerts en Martinique, les lieux, les groupes et les petites annonces de musiciens.">
 <link rel="canonical" href="https://chatrtone-live.github.io/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Chat'R'Tone Live","alternateName":["Chatrtone Live","Chat R Tone Live","Chat'R'Tone"],"url":"https://chatrtone-live.github.io/","inLanguage":"fr"}</script>
@@ -45,6 +47,8 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 #attente button[hidden]{display:none}
 #hl{position:fixed;inset:0;z-index:3;overflow:auto;background:#0b2015;color:#fff;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
 #hl[hidden]{display:none}
+#scene{position:fixed;inset:0;z-index:5;background:#000;display:flex}
+#scene[hidden]{display:none}
 #hl>div{max-width:640px;margin:0 auto}
 .hlb{display:flex;align-items:center;justify-content:center;gap:10px;background:#f9d423;color:#2b0f45;font-weight:700;font-size:16px;line-height:1.3;text-align:center;padding:10px 14px}
 .hlb[hidden]{display:none}
@@ -64,6 +68,8 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 #onesignal-slidedown-container{display:none!important}
 #alerte p{margin:0;flex:1;font-weight:600;white-space:pre-line;font-size:15px;line-height:1.35}
 #alerte button{border:0;border-radius:10px;min-height:44px;font:700 16px inherit;font-family:inherit;cursor:pointer}
+#maj{position:relative;z-index:1;border:0;background:#f9d423;color:#2b0f45;font:700 16px/1.3 inherit;font-family:inherit;padding:14px 16px calc(14px + env(safe-area-inset-bottom));cursor:pointer}
+#maj[hidden]{display:none}
 #oui{background:#0b2015;color:#fff;padding:0 16px}
 #non{background:none;color:#0b2015;min-width:44px;font-size:20px}
 </style>
@@ -74,6 +80,8 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 <noscript><p style="color:#fff;padding:24px">Chat'R'Tone Live, l'agenda des concerts en Martinique. <a style="color:#f9d423" href="a-propos.html">Découvrir l'appli</a></p></noscript>
 <div id="attente" role="status"><img src="icon-192.png" alt="" width="112" height="112"><h1>Chat'R'Tone Live</h1><p id="att-texte">Le programme arrive…</p><i aria-hidden="true"></i><button type="button" id="att-relance" hidden>Recharger</button><button type="button" id="att-hl" hidden>Voir le programme enregistré</button></div>
 <main id="hl" hidden><div></div></main>
+<div id="scene" hidden></div>
+<button type="button" id="maj" hidden>🔄 Nouvelle version de l'appli : touchez ici</button>
 <div id="alerte" role="region" aria-label="Notifications" hidden><p id="texte"></p><button type="button" id="oui">Activer</button><button type="button" id="non" aria-label="Fermer">✕</button></div>
 <script>
 /* Écran d'attente : Google met parfois plusieurs secondes à ouvrir l'appli. */
@@ -92,6 +100,8 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
     if (v) { const d = new Date(v.le); z.append(el("p", "Programme enregistré le " + d.getDate() + " " + M[d.getMonth()] + " à " + d.getHours() + "h" + String(d.getMinutes()).padStart(2, "0") + ". Il a pu changer depuis.")); }
     else z.append(el("p", "Aucun programme enregistré sur ce téléphone pour l'instant. Ouvrez l'appli une fois avec une connexion."));
     const b = el("button", "Réessayer"); b.type = "button"; b.addEventListener("click", () => location.reload()); z.append(b);
+    let nb = 0; try { nb = JSON.parse(localStorage.getItem("ct-scene") || "[]").length; } catch (e) {}
+    if (nb) { const s = el("button", "🎸 Mes set lists enregistrées"); s.type = "button"; s.style.marginLeft = "8px"; s.addEventListener("click", () => { location.href = "/scene.html"; }); z.append(s); }
     if (v && !L.length) z.append(el("p", "Aucun concert à venir dans ce programme."));
     let mois = "";
     L.forEach(c => {
@@ -123,7 +133,10 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
   // Arrivée par une notification ou un lien partagé : on attend que l'appli ait ouvert la bonne page (15 s au plus).
   const vise = new URLSearchParams(location.search).has("a");
   if (vise) { t.textContent = "Ouverture en cours…"; window.ctOuvert = fin; }
-  f.addEventListener("load", () => { if (vise) setTimeout(fin, 15000); else fin(); });
+  window.ctPret = () => { window.ctSalue = true; if (!vise) fin(); };
+  // Messages acceptés : ceux de l'appli, ouverte ici ou (en secours) par la page de Google.
+  window.ctDe = e => /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || (e.origin === location.origin && e.source === f.contentWindow);
+  f.addEventListener("load", () => { if (!f.src && !f.srcdoc || window.ctSecours === 1 && !window.ctSalue) return; if (vise) setTimeout(fin, 15000); else fin(); });
   b.addEventListener("click", () => location.reload());
 })();
 </script>
@@ -132,7 +145,7 @@ iframe{flex:1;width:100%;min-height:0;border:0;display:block}
 const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
 /* ▲▲▲ Tant que c'est vide, la page marche normalement, sans notifications. ▲▲▲ */
 (() => {
-  const $ = id => document.getElementById(id), box = $("alerte"), APPLI = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+  const $ = id => document.getElementById(id), box = $("alerte");
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const appli = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
   const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -169,10 +182,10 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   const verifier = () => { if (document.visibilityState === "visible" && app && vu() !== dernier) dire(); };
   document.addEventListener("visibilitychange", () => { verifier(); setTimeout(verifier, 1500); });
   addEventListener("message", e => {
-    if (!APPLI.test(e.origin) || !e.data || typeof e.data.ct !== "string") return;
+    if (!ctDe(e) || !e.data || typeof e.data.ct !== "string") return;
     const m = e.data;
     if (m.ct === "ouvert") { if (window.ctOuvert) window.ctOuvert(); }
-    else if (m.ct === "bonjour") { if (!m.v && window.ctOuvert) window.ctOuvert(); app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } dernier = vu(); app.w.postMessage(x, app.o); }
+    else if (m.ct === "bonjour") { window.ctPret(); if (!m.v && window.ctOuvert) window.ctOuvert(); app = { w: e.source, o: e.origin }; const x = etat(); if (cible) { x.cible = cible; cible = null; } dernier = vu(); app.w.postMessage(x, app.o); }
     else if (m.ct === "memo" && ["fav", "jeton", "stat"].includes(m.k) && JSON.stringify(m.v || "").length < 20000) { const v = lire("ct-memo", {}); v[m.k] = m.v; ecrire("ct-memo", v); }
     else if (m.ct === "prog" && m.v && Array.isArray(m.v.l) && JSON.stringify(m.v).length < 80000) ecrire("ct-prog-hl", { le: Number(m.v.le) || Date.now(), l: m.v.l });
     else if (m.ct === "activer") { if (navigator.userActivation && navigator.userActivation.isActive) activer(); else montrer("🔔 Recevoir les alertes sur ce téléphone ?", true); }
@@ -210,6 +223,89 @@ const ONESIGNAL_APP_ID = "e46573d1-8259-4e02-bf91-bf7c2f7c14f5";
   const s = document.createElement("script"); s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js"; s.defer = true; document.head.append(s);
 })();
 </script>
-<script>if (navigator.onLine !== false) document.querySelector("iframe").src = document.querySelector("iframe").dataset.src;</script>
+<script>
+/* Mode scène : l'appli envoie une set list, on la garde sur l'appareil et on l'affiche par-dessus (l'appli reste ouverte dessous). */
+(() => {
+  const z = document.getElementById("scene"), T = (v, n) => String(v == null ? "" : v).slice(0, n);
+  let pile = false, cadre = null;
+  const fermer = () => { if (z.hidden) return; z.hidden = true; z.replaceChildren(); cadre = null; pile = false; };
+  const garder = v => {
+    const s = { id: T(v.id, 60), g: T(v.g, 80), n: T(v.n, 100), q: T(v.q, 160), le: Date.now(), l: (Array.isArray(v.l) ? v.l : []).slice(0, 120).map(x => x && x.s != null ? { s: T(x.s, 40) } : { id: T(x.id, 60), t: T(x.t, 140), a: T(x.a, 120), k: T(x.k, 20), d: T(x.d, 10), u: T(x.u, 500), p: T(x.p, 20000) }) };
+    let L = []; try { L = JSON.parse(localStorage.getItem("ct-scene") || "[]"); } catch (e) {}
+    L = [s].concat((Array.isArray(L) ? L : []).filter(x => x && x.id !== s.id)).slice(0, 12);
+    // Mémoire pleine : les plus anciennes laissent la place.
+    for (; L.length; L.pop()) try { localStorage.setItem("ct-scene", JSON.stringify(L)); return s.id; } catch (e) {}
+    throw new Error("Pas assez de place sur cet appareil.");
+  };
+  addEventListener("message", e => {
+    const m = e.data; if (!m || typeof m.ct !== "string") return;
+    if (e.origin === location.origin && cadre && e.source === cadre.contentWindow && m.ct === "scene-fin") { if (pile) history.back(); else fermer(); return; }
+    if (m.ct !== "scene" || !ctDe(e) || !m.v) return;
+    let err = "";
+    if ("caches" in window) caches.open("ct-hl").then(c => c.add("/scene.html")).catch(() => {});
+    try { const id = garder(m.v); // Un cadre neuf à chaque fois : le bouton retour du téléphone referme alors le mode scène du premier coup.
+      cadre = document.createElement("iframe"); cadre.title = "Mode scène"; cadre.allow = "fullscreen; screen-wake-lock"; cadre.allowFullscreen = true; cadre.src = "/scene.html?s=" + encodeURIComponent(id); z.replaceChildren(cadre); z.hidden = false; if (!pile) { history.pushState({ scene: 1 }, ""); pile = true; } setTimeout(() => cadre && cadre.focus(), 300); }
+    catch (x) { err = "Le mode scène n'a pas pu s'ouvrir. " + (x && x.message || ""); }
+    e.source.postMessage({ ct: "scene-ok", err }, e.origin);
+  });
+  addEventListener("popstate", fermer);
+})();
+</script>
+<script>
+/* Ouverture de l'appli SANS passer par la page de Google : avec plusieurs comptes Google dans le navigateur, Google refuse de l'afficher.
+   La page et les données sont demandées sans envoyer aucun compte (credentials: "omit"). Si ça échoue, l'ancienne ouverture prend le relais. */
+(() => {
+  const f = document.querySelector("iframe"), EXEC = f.dataset.src, vise = new URLSearchParams(location.search).has("a"), bm = document.getElementById("maj");
+  const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const poste = (corps, delai) => { const c = new AbortController(), t = setTimeout(() => c.abort(), delai || (corps.length > 200000 ? 360000 : 120000)); return fetch(EXEC, { method: "POST", credentials: "omit", redirect: "follow", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: corps, signal: c.signal }).then(r => r.text()).finally(() => clearTimeout(t)); };
+  /* Deuxième chance si l'envoi est refusé sur ce téléphone : la page et le programme public se lisent aussi par une simple adresse. */
+  const autrement = (e, quoi, v) => e && e.name === "AbortError" ? Promise.reject(e) : fetch(EXEC + "?lire=" + quoi + "&v=" + (v || ""), { credentials: "omit", redirect: "follow" }).then(r => r.text());
+  /* Demandes de l'appli. Le programme est demandé dès l'ouverture, en même temps que la page, pour gagner du temps. */
+  const PROG = '{"f":"getPublic","a":[]}'; let avance = null;
+  window.ctAppel = corps => { if (corps === PROG && avance) { const p = avance; avance = null; return p; } return poste(corps); };
+  const lirePage = v => t => { const r = JSON.parse(t).r; if (!r || !r.v || (!r.h && r.v !== v)) throw new Error("page"); return r; };
+  const memo = () => "caches" in window ? caches.open("ct-appli").then(c => c.match("/ct-appli")).then(r => r ? r.json() : null).then(v => v && v.v && v.h ? v : null).catch(() => null) : Promise.resolve(null);
+  const garder = v => "caches" in window ? caches.open("ct-appli").then(c => c.put("/ct-appli", new Response(JSON.stringify(v)))).catch(() => {}) : Promise.resolve();
+  /* Une seule fois : reprend ce que l'ancienne ouverture avait gardé sur ce téléphone (favoris, réglages, mes annonces…). */
+  const reprendre = () => new Promise(ok => {
+    const n = lire("chatrtone-reprise") || "0"; if (n === "ok") return ok();
+    if (!lire("ct-memo") && !lire("ct-prog-hl")) { ecrire("chatrtone-reprise", "ok"); return ok(); } // première visite : rien à reprendre
+    if (Number(n) >= 3) return ok();
+    ecrire("chatrtone-reprise", String(Number(n) + 1));
+    const i = document.createElement("iframe"); i.hidden = true; i.src = EXEC + "?memoire=1";
+    const t = setTimeout(ok, n === "0" ? 6000 : 0);
+    addEventListener("message", function r(e) {
+      if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.ct !== "memoire" || !e.data.v) return;
+      removeEventListener("message", r); clearTimeout(t);
+      Object.keys(e.data.v).forEach(k => { if (/^(ct-|crt-)/.test(k) && typeof e.data.v[k] === "string" && lire(k) === null) ecrire(k, e.data.v[k]); });
+      ecrire("chatrtone-reprise", "ok"); i.remove(); ok();
+    });
+    document.body.append(i);
+  });
+  let touche = false;
+  const montrer = h => { f.srcdoc = h; f.addEventListener("load", () => { try { f.contentDocument.addEventListener("pointerdown", () => { touche = true; }, { capture: true, once: true }); } catch (e) {} }); };
+  /* Ancienne ouverture, par la page de Google. Sans réponse de l'appli au bout de 15 s, on réessaie avec « /a/~/ », l'adresse qui saute le choix du compte Google. */
+  const secours = () => {
+    f.removeAttribute("srcdoc"); window.ctSecours = 1; f.src = EXEC;
+    setTimeout(() => { window.ctSecours = 2; if (!window.ctSalue) f.src = EXEC.replace("/macros/", "/a/~/macros/"); }, 15000);
+  };
+  async function ouvrir() {
+    avance = poste(PROG).then(t => { JSON.parse(t); return t; }).catch(e => autrement(e, "getPublic")); avance.catch(() => {});
+    const m = await memo(), v = m ? m.v : "", page = poste(JSON.stringify({ f: "page", v: v }), 30000).then(lirePage(v)).catch(e => autrement(e, "page", v).then(lirePage(v)));
+    page.catch(() => {});
+    await reprendre();
+    if (m) montrer(m.h);
+    let n; try { n = await page; } catch (e) { if (!m) secours(); return; }
+    if (!n.h) return;
+    await garder(n);
+    if (!m) return montrer(n.h);
+    // Version plus récente : affichée tout de suite si la personne n'a encore rien touché, sinon proposée.
+    let der = 0; try { der = Number(sessionStorage.getItem("chatrtone-maj")) || 0; sessionStorage.setItem("chatrtone-maj", String(Date.now())); } catch (e) { der = Date.now(); }
+    if (!touche && !vise && Date.now() - der > 60000) location.reload(); else bm.hidden = false;
+  }
+  bm.addEventListener("click", () => location.reload());
+  if (navigator.onLine !== false) ouvrir();
+})();
+</script>
 </body>
 </html>
